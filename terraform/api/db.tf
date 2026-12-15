@@ -9,11 +9,14 @@ resource "aws_rds_cluster" "api" {
   manage_master_user_password     = true
   master_user_secret_kms_key_id   = aws_kms_key.api.id
   db_subnet_group_name            = aws_db_subnet_group.api.name
-  vpc_security_group_ids          = [
+  vpc_security_group_ids = [
     aws_security_group.api_db.id,
     aws_security_group.jumpbox_db.id
   ]
-  final_snapshot_identifier       = "ci-aurora-cluster-backup-final"
+  final_snapshot_identifier = "ci-aurora-cluster-backup-final"
+  copy_tags_to_snapshot     = true
+  # Dev is disposable and gets wiped from time to time, so only prod is protected.
+  deletion_protection = terraform.workspace == "prod"
 
   lifecycle {
     prevent_destroy = true
@@ -22,16 +25,16 @@ resource "aws_rds_cluster" "api" {
 }
 
 resource "aws_rds_cluster_instance" "api" {
-  cluster_identifier      = aws_rds_cluster.api.id
-  engine                  = "aurora-mysql"
-  instance_class          = "db.t3.medium"
+  cluster_identifier = aws_rds_cluster.api.id
+  engine             = "aurora-mysql"
+  instance_class     = "db.t3.medium"
   lifecycle {
     ignore_changes = [engine_version]
   }
 }
 
 resource "aws_db_subnet_group" "api" {
-  description = format("%s SNAP-2-SNOMED", replace(var.host_name, "/[.]/", "-")) 
+  description = format("%s SNAP-2-SNOMED", replace(var.host_name, "/[.]/", "-"))
   subnet_ids = [
     aws_subnet.api_private[0].id,
     aws_subnet.api_private[1].id
@@ -39,7 +42,7 @@ resource "aws_db_subnet_group" "api" {
 }
 
 resource "aws_security_group" "api_db" {
-  name        = format("%s-DatabaseSecurityGroup", replace(var.host_name, "/[.]/", "-")) 
+  name        = format("%s-DatabaseSecurityGroup", replace(var.host_name, "/[.]/", "-"))
   description = "Controls access to the database for the SNAP-2-SNOMED API."
   vpc_id      = aws_vpc.api.id
   ingress {
@@ -52,7 +55,7 @@ resource "aws_security_group" "api_db" {
 }
 
 resource "aws_security_group" "jumpbox_db" {
-  name        = format("%s-Snap2SnomedDatabaseDebug", replace(var.host_name, "/[.]/", "-")) 
+  name        = format("%s-Snap2SnomedDatabaseDebug", replace(var.host_name, "/[.]/", "-"))
   description = "Controls access to the database for the Jumpbox."
   vpc_id      = aws_vpc.api.id
   ingress {
@@ -69,23 +72,23 @@ resource "aws_rds_cluster_parameter_group" "snapdbcluster" {
   description = "align with 5-7 version"
   family      = "aurora-mysql8.0"
   parameter {
-    name = "character_set_server"
+    name  = "character_set_server"
     value = "utf8"
   }
   parameter {
-    name = "character_set_client"
+    name  = "character_set_client"
     value = "utf8"
   }
   parameter {
-    name = "character_set_connection"
+    name  = "character_set_connection"
     value = "utf8"
   }
   parameter {
-    name = "collation_server"
+    name  = "collation_server"
     value = "utf8_unicode_ci"
   }
   parameter {
-    name = "collation_connection"
+    name  = "collation_connection"
     value = "utf8_unicode_ci"
   }
 }

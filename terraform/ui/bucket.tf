@@ -25,6 +25,27 @@ data "aws_iam_policy_document" "ui_bucket_policy" {
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.ui.arn}/*"]
   }
+
+  # Refuse plain HTTP (Security Hub rule s3-bucket-ssl-requests-only).
+  # CloudFront reaches this bucket over HTTPS because viewers are redirected to HTTPS.
+  statement {
+    sid    = "DenyInsecureTransport"
+    effect = "Deny"
+    principals {
+      identifiers = ["*"]
+      type        = "*"
+    }
+    actions = ["s3:*"]
+    resources = [
+      aws_s3_bucket.ui.arn,
+      "${aws_s3_bucket.ui.arn}/*",
+    ]
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
 }
 
 /*
